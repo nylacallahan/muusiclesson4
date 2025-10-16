@@ -1,0 +1,175 @@
+<<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step Sequencer with Tempo and Volume Control</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/15.1.5/Tone.min.js"></script>
+
+<style>
+  body { font-family: sans-serif; padding: 20px; background: #f4f4f4; }
+  h1 { margin-bottom: 10px; }
+  #controls-container {
+    margin-bottom: 20px;
+    background: #fff;
+    padding: 15px;
+    border-radius: 5px;
+    width: 320px;
+  }
+  label { font-weight: bold; }
+  input[type="range"] { width: 200px; vertical-align: middle; }
+  #sequencer { margin-bottom: 20px; }
+  #sequencer div {
+    margin-bottom: 10px;
+    background: #fff;
+    padding: 10px;
+    border-radius: 5px;
+    display: inline-block;
+  }
+  #sequencer input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    margin-right: 5px;
+    cursor: pointer;
+  }
+  /* Active step highlight */
+  #sequencer input.active {
+    outline: 2px solid #ff0000;
+    background-color: #ffe0e0;
+  }
+  .button-row { margin-top: 20px; }
+  .button-row button { margin-right: 10px; padding: 5px 15px; font-size: 14px; }
+  .instruction { margin-bottom: 5px; font-style: italic; color: #333; }
+</style>
+</head>
+<body>
+
+<h1>Step Sequencer</h1>
+
+<button id="play-btn">Play</button>
+
+<!-- Controls container -->
+<div id="controls-container">
+  <div class="instruction">You can adjust the volume and tempo using the sliders below:</div>
+
+  <!-- Volume -->
+  <label for="volume">Volume:</label>
+  <input type="range" id="volume" min="0" max="1" step="0.01" value="0.2">
+  <span id="volume-value">0.2</span>
+  <br><br>
+
+  <!-- Tempo -->
+  <label for="tempo">Tempo (BPM):</label>
+  <input type="range" id="tempo" min="60" max="200" step="1" value="120">
+  <span id="tempo-value">120</span>
+</div>
+
+<!-- Sequencer grid -->
+<div id="sequencer">
+  <div> <!-- Bass row -->
+    <input type="checkbox"><input type="checkbox"><input type="checkbox"><input type="checkbox">
+    <input type="checkbox"><input type="checkbox"><input type="checkbox"><input type="checkbox">
+  </div>
+  <div> <!-- Mid row -->
+    <input type="checkbox"><input type="checkbox"><input type="checkbox"><input type="checkbox">
+    <input type="checkbox"><input type="checkbox"><input type="checkbox"><input type="checkbox">
+  </div>
+  <div> <!-- Lead row -->
+    <input type="checkbox"><input type="checkbox"><input type="checkbox"><input type="checkbox">
+    <input type="checkbox"><input type="checkbox"><input type="checkbox"><input type="checkbox">
+  </div>
+</div>
+
+<!-- Bottom navigation buttons -->
+<div class="button-row">
+  <button class="left" onclick="location.href='index.html'">ToC</button>
+  <button class="center" onclick="window.open('https://github.com/Interactimation/coding-sound/blob/main/lesson04.html', '_blank')">Code</button>
+  <button class="right" onclick="window.open('lesson05.html')">Next</button>
+</div>
+
+<script>
+  // Create gain (volume control)
+  const gain = new Tone.Gain(0.2).toDestination();
+
+  // Synths for each row
+  const synths = [
+    new Tone.MembraneSynth().connect(gain),  // Bass
+    new Tone.Synth({ oscillator: { type: 'triangle' }}).connect(gain), // Mid
+    new Tone.Synth({ oscillator: { type: 'sawtooth' }}).connect(gain) // Lead
+  ];
+
+  const columnNotes = ['C3','D3','E3','F3','G3','A3','B3','C4'];
+
+  const $rows = document.querySelectorAll('#sequencer > div');
+  let index = 0;
+  let previousStep = -1;
+
+  // Default tempo
+  Tone.Transport.bpm.value = 120;
+
+  Tone.Transport.scheduleRepeat(repeat, '8n');
+
+  function repeat(time){
+    let step = index % 8;
+
+    // Remove previous active highlights
+    if(previousStep >= 0){
+      $rows.forEach(row => {
+        const prevBox = row.querySelector(`input:nth-child(${previousStep+1})`);
+        prevBox.classList.remove('active');
+      });
+    }
+
+    // Highlight current step + trigger notes
+    $rows.forEach((row, i)=>{
+      const synth = synths[i];
+      const box = row.querySelector(`input:nth-child(${step+1})`);
+      box.classList.add('active');
+      if(box.checked){
+        let note;
+        if(i===0) note = columnNotes[step];
+        else if(i===1) note = columnNotes[step]+'4';
+        else note = columnNotes[step]+'5';
+        synth.triggerAttackRelease(note, '8n', time);
+      }
+    });
+
+    previousStep = step;
+    index++;
+  }
+
+  // Play/Pause button
+  let isPlaying = false;
+  document.getElementById('play-btn').addEventListener('click', async ()=>{
+    await Tone.start();
+    if(!isPlaying){
+      Tone.Transport.start();
+      isPlaying = true;
+      document.getElementById('play-btn').textContent = "Pause";
+    } else {
+      Tone.Transport.pause();
+      isPlaying = false;
+      document.getElementById('play-btn').textContent = "Play";
+    }
+  });
+
+  // Volume control
+  const volSlider = document.getElementById('volume');
+  const volValue = document.getElementById('volume-value');
+  volSlider.addEventListener('input', ()=>{
+    gain.gain.value = parseFloat(volSlider.value);
+    volValue.textContent = volSlider.value;
+  });
+
+  // Tempo control
+  const tempoSlider = document.getElementById('tempo');
+  const tempoValue = document.getElementById('tempo-value');
+  tempoSlider.addEventListener('input', ()=>{
+    const newTempo = parseInt(tempoSlider.value);
+    Tone.Transport.bpm.value = newTempo;
+    tempoValue.textContent = newTempo;
+  });
+</script>
+
+</body>
+</html>
